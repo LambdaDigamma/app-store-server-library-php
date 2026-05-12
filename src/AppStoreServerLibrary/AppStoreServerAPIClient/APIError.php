@@ -353,6 +353,27 @@ enum APIError: int
     case TRANSACTION_ID_IS_NOT_ORIGINAL_TRANSACTION_ID_ERROR = 4000187;
 
     /**
+     * An error that indicates the performance test request is invalid.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/invalidperformancetestrequesterror
+     */
+    case INVALID_PERFORMANCE_TEST_REQUEST = 4000211;
+
+    /**
+     * An error that indicates the request identifier is invalid.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/invalidrequestiderror
+     */
+    case INVALID_REQUEST_ID = 4000212;
+
+    /**
+     * An error that indicates an error with an existing test.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/existingperformancetestrunerror
+     */
+    case EXISTING_PERFORMANCE_TEST_RUN = 4000213;
+
+    /**
      * An error that indicates the subscription doesn't qualify for a renewal-date extension due to its subscription
      * state.
      *
@@ -498,6 +519,13 @@ enum APIError: int
      * https://developer.apple.com/documentation/retentionmessaging/messagenotfounderror
      */
     case MESSAGE_NOT_FOUND = 4040015;
+
+    /**
+     * An error that indicates the system can't find the performance test run.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/performancetestrunnotfounderror
+     */
+    case PERFORMANCE_TEST_RUN_NOT_FOUND = 4040018;
 
     /**
      * An error response that indicates an app transaction doesn’t exist for the specified customer.

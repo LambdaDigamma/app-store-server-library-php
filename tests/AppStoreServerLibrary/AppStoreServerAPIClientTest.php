@@ -28,6 +28,8 @@ use AppStoreServerLibrary\Models\NotificationTypeV2;
 use AppStoreServerLibrary\Models\OrderLookupStatus;
 use AppStoreServerLibrary\Models\Platform;
 use AppStoreServerLibrary\Models\PlayTime;
+use AppStoreServerLibrary\Models\PerformanceTestRequest;
+use AppStoreServerLibrary\Models\PerformanceTestStatus;
 use AppStoreServerLibrary\Models\RefundPreference;
 use AppStoreServerLibrary\Models\RefundPreferenceV1;
 use AppStoreServerLibrary\Models\SendAttemptItem;
@@ -1043,6 +1045,167 @@ class AppStoreServerAPIClientTest extends TestCase
             expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/default/com.example.product/en-US",
         );
         $client->deleteDefaultMessage(productId: "com.example.product", locale: "en-US");
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testInitiatePerformanceTest(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/performanceTestResponse.json",
+            expectedMethod: "POST",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest",
+            expectedJson: [
+                "originalTransactionId" => "70000500092808",
+            ],
+        );
+
+        $response = $client->initiatePerformanceTest(
+            performanceTestRequest: new PerformanceTestRequest(originalTransactionId: "70000500092808")
+        );
+
+        $config = $response->getConfig();
+        self::assertEquals(10, $config->getMaxConcurrentRequests());
+        self::assertEquals(100, $config->getTotalRequests());
+        self::assertEquals(60000, $config->getTotalDuration());
+        self::assertEquals(500, $config->getResponseTimeThreshold());
+        self::assertEquals(95, $config->getSuccessRateThreshold());
+        self::assertEquals("c4b87a1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d", $response->getRequestId());
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testGetPerformanceTestResults(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/performanceTestResultResponse.json",
+            expectedMethod: "GET",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest/result/"
+                . "c4b87a1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d",
+        );
+
+        $response = $client->getPerformanceTestResults(
+            requestId: "c4b87a1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d"
+        );
+
+        $config = $response->getConfig();
+        self::assertEquals(10, $config->getMaxConcurrentRequests());
+        self::assertEquals(100, $config->getTotalRequests());
+        self::assertEquals(60000, $config->getTotalDuration());
+        self::assertEquals(500, $config->getResponseTimeThreshold());
+        self::assertEquals(95, $config->getSuccessRateThreshold());
+        self::assertEquals("https://example.com/retention", $response->getTarget());
+        self::assertEquals(PerformanceTestStatus::PASS, $response->getResult());
+        self::assertEquals("PASS", $response->getRawResult());
+        self::assertEquals(98, $response->getSuccessRate());
+        self::assertEquals(0, $response->getNumPending());
+
+        $responseTimes = $response->getResponseTimes();
+        self::assertEquals(120, $responseTimes->getAverage());
+        self::assertEquals(100, $responseTimes->getP50());
+        self::assertEquals(200, $responseTimes->getP90());
+        self::assertEquals(250, $responseTimes->getP95());
+        self::assertEquals(400, $responseTimes->getP99());
+
+        self::assertEquals([
+            SendAttemptResult::TIMED_OUT->value => 1,
+            SendAttemptResult::NO_RESPONSE->value => 1,
+        ], $response->getFailures());
+    }
+
+    public function testInitiatePerformanceTestInvalidPerformanceTestRequestError(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/invalidPerformanceTestRequestError.json",
+            expectedMethod: "POST",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest",
+            expectedJson: ["originalTransactionId" => ""],
+            statusCode: 400
+        );
+
+        try {
+            $client->initiatePerformanceTest(
+                performanceTestRequest: new PerformanceTestRequest(originalTransactionId: "")
+            );
+        } catch (APIException $e) {
+            self::assertEquals(400, $e->getHttpStatusCode());
+            self::assertEquals(APIError::INVALID_PERFORMANCE_TEST_REQUEST, $e->getApiError());
+            self::assertEquals("Invalid performance test request.", $e->getErrorMessage());
+            return;
+        }
+
+        self::fail("Expected client to throw APIException.");
+    }
+
+    public function testInitiatePerformanceTestExistingPerformanceTestRunError(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/existingPerformanceTestRunError.json",
+            expectedMethod: "POST",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest",
+            expectedJson: ["originalTransactionId" => "70000500092808"],
+            statusCode: 400
+        );
+
+        try {
+            $client->initiatePerformanceTest(
+                performanceTestRequest: new PerformanceTestRequest(originalTransactionId: "70000500092808")
+            );
+        } catch (APIException $e) {
+            self::assertEquals(400, $e->getHttpStatusCode());
+            self::assertEquals(APIError::EXISTING_PERFORMANCE_TEST_RUN, $e->getApiError());
+            self::assertEquals("A performance test is already running.", $e->getErrorMessage());
+            return;
+        }
+
+        self::fail("Expected client to throw APIException.");
+    }
+
+    public function testGetPerformanceTestResultsInvalidRequestIdError(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/invalidRequestIdError.json",
+            expectedMethod: "GET",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest/result/invalid",
+            statusCode: 400
+        );
+
+        try {
+            $client->getPerformanceTestResults(requestId: "invalid");
+        } catch (APIException $e) {
+            self::assertEquals(400, $e->getHttpStatusCode());
+            self::assertEquals(APIError::INVALID_REQUEST_ID, $e->getApiError());
+            self::assertEquals("Invalid request id.", $e->getErrorMessage());
+            return;
+        }
+
+        self::fail("Expected client to throw APIException.");
+    }
+
+    public function testGetPerformanceTestResultsPerformanceTestRunNotFoundError(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/performanceTestRunNotFoundError.json",
+            expectedMethod: "GET",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/performanceTest/result/"
+                . "c4b87a1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d",
+            statusCode: 404
+        );
+
+        try {
+            $client->getPerformanceTestResults(
+                requestId: "c4b87a1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d"
+            );
+        } catch (APIException $e) {
+            self::assertEquals(404, $e->getHttpStatusCode());
+            self::assertEquals(APIError::PERFORMANCE_TEST_RUN_NOT_FOUND, $e->getApiError());
+            self::assertEquals("Performance test run not found.", $e->getErrorMessage());
+            return;
+        }
+
+        self::fail("Expected client to throw APIException.");
     }
 
     private function getSigningKey(): string

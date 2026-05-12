@@ -21,6 +21,9 @@ use AppStoreServerLibrary\Models\MassExtendRenewalDateStatusResponse;
 use AppStoreServerLibrary\Models\NotificationHistoryRequest;
 use AppStoreServerLibrary\Models\NotificationHistoryResponse;
 use AppStoreServerLibrary\Models\OrderLookupResponse;
+use AppStoreServerLibrary\Models\PerformanceTestRequest;
+use AppStoreServerLibrary\Models\PerformanceTestResponse;
+use AppStoreServerLibrary\Models\PerformanceTestResultResponse;
 use AppStoreServerLibrary\Models\RefundHistoryResponse;
 use AppStoreServerLibrary\Models\SendTestNotificationResponse;
 use AppStoreServerLibrary\Models\Status;
@@ -659,6 +662,46 @@ class AppStoreServerAPIClient
             body: null,
         );
         return GetMessageListResponse::fromObject((object)$responseBody);
+    }
+
+    /**
+     * Initiates a performance test of your Get Retention Message endpoint in the sandbox environment.
+     * https://developer.apple.com/documentation/retentionmessaging/initiate-performance-test
+     *
+     * @param PerformanceTestRequest $performanceTestRequest The request object you provide for a performance test
+     * that contains an original transaction identifier.
+     * @return PerformanceTestResponse The performance test response object.
+     * @throws APIException If a response was returned indicating the request could not be processed
+     */
+    public function initiatePerformanceTest(PerformanceTestRequest $performanceTestRequest): PerformanceTestResponse
+    {
+        $responseBody = $this->makeRequest(
+            path: "/inApps/v1/messaging/performanceTest",
+            method: "POST",
+            queryParameters: [],
+            body: $performanceTestRequest,
+        );
+        return PerformanceTestResponse::fromObject((object)$responseBody);
+    }
+
+    /**
+     * Gets the results of the performance test for the specified identifier.
+     * https://developer.apple.com/documentation/retentionmessaging/get-performance-test-results
+     *
+     * @param string $requestId The ID of the performance test to return, which you receive in the
+     * PerformanceTestResponse when you call Initiate Performance Test.
+     * @return PerformanceTestResultResponse An object the API returns that describes the performance test results.
+     * @throws APIException If a response was returned indicating the request could not be processed
+     */
+    public function getPerformanceTestResults(string $requestId): PerformanceTestResultResponse
+    {
+        $responseBody = $this->makeRequest(
+            path: "/inApps/v1/messaging/performanceTest/result/$requestId",
+            method: "GET",
+            queryParameters: [],
+            body: null,
+        );
+        return PerformanceTestResultResponse::fromObject((object)$responseBody);
     }
 
     /**
