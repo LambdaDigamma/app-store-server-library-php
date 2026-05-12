@@ -15,6 +15,7 @@ class RealtimeResponseBody implements JsonSerializable
         private readonly ?Message $message,
         private readonly ?AlternateProduct $alternateProduct,
         private readonly ?PromotionalOffer $promotionalOffer,
+        private readonly ?AdvancedCommerceInfo $advancedCommerceInfo = null,
     ) {
     }
 
@@ -46,6 +47,16 @@ class RealtimeResponseBody implements JsonSerializable
     public function getPromotionalOffer(): ?PromotionalOffer
     {
         return $this->promotionalOffer;
+    }
+
+    /**
+     * A retention offer or switch plan option.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/advancedcommerceinfo
+     */
+    public function getAdvancedCommerceInfo(): ?AdvancedCommerceInfo
+    {
+        return $this->advancedCommerceInfo;
     }
 
     /**
