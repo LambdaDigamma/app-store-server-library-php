@@ -6,6 +6,7 @@ use AppStoreServerLibrary\AppStoreServerAPIClient;
 use AppStoreServerLibrary\AppStoreServerAPIClient\APIError;
 use AppStoreServerLibrary\AppStoreServerAPIClient\APIException;
 use AppStoreServerLibrary\Models\AccountTenure;
+use AppStoreServerLibrary\Models\BulletPoint;
 use AppStoreServerLibrary\Models\ConsumptionRequest;
 use AppStoreServerLibrary\Models\ConsumptionRequestV1;
 use AppStoreServerLibrary\Models\ConsumptionStatus;
@@ -15,6 +16,8 @@ use AppStoreServerLibrary\Models\DeliveryStatusV1;
 use AppStoreServerLibrary\Models\Environment;
 use AppStoreServerLibrary\Models\ExtendReasonCode;
 use AppStoreServerLibrary\Models\ExtendRenewalDateRequest;
+use AppStoreServerLibrary\Models\HeaderPosition;
+use AppStoreServerLibrary\Models\ImageSize;
 use AppStoreServerLibrary\Models\ImageState;
 use AppStoreServerLibrary\Models\InAppOwnershipType;
 use AppStoreServerLibrary\Models\LastTransactionsItem;
@@ -30,6 +33,7 @@ use AppStoreServerLibrary\Models\Platform;
 use AppStoreServerLibrary\Models\PlayTime;
 use AppStoreServerLibrary\Models\PerformanceTestRequest;
 use AppStoreServerLibrary\Models\PerformanceTestStatus;
+use AppStoreServerLibrary\Models\RealtimeUrlRequest;
 use AppStoreServerLibrary\Models\RefundPreference;
 use AppStoreServerLibrary\Models\RefundPreferenceV1;
 use AppStoreServerLibrary\Models\SendAttemptItem;
@@ -41,6 +45,7 @@ use AppStoreServerLibrary\Models\TransactionHistoryRequest;
 use AppStoreServerLibrary\Models\TransactionHistoryRequest\Order;
 use AppStoreServerLibrary\Models\TransactionHistoryRequest\ProductType;
 use AppStoreServerLibrary\Models\UpdateAppAccountTokenRequest;
+use AppStoreServerLibrary\Models\UploadMessageImage;
 use AppStoreServerLibrary\Models\UploadMessageRequestBody;
 use AppStoreServerLibrary\Models\UserStatus;
 use Firebase\JWT\JWT;
@@ -934,6 +939,29 @@ class AppStoreServerAPIClientTest extends TestCase
     /**
      * @throws APIException
      */
+    public function testUploadImageWithImageSize(): void
+    {
+        $client = $this->getClientWithBody(
+            body: "",
+            expectedMethod: "PUT",
+            expectedUrl:
+            "https://local-testing-base-url/inApps/v1/messaging/image/a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            expectedParams: [
+                "imageSize" => ["FULL_SIZE"],
+            ],
+            expectedBody: "\x01\x02\x03",
+            expectedContentType: "image/png",
+        );
+        $client->uploadImage(
+            imageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            image: "\x01\x02\x03",
+            imageSize: ImageSize::FULL_SIZE
+        );
+    }
+
+    /**
+     * @throws APIException
+     */
     public function testDeleteImage(): void
     {
         $client = $this->getClientWithBody(
@@ -960,6 +988,8 @@ class AppStoreServerAPIClientTest extends TestCase
         $imageIdentifier = $response->getImageIdentifiers()[0];
         self::assertEquals("a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890", $imageIdentifier->getImageIdentifier());
         self::assertEquals(ImageState::APPROVED, $imageIdentifier->getImageState());
+        self::assertEquals(ImageSize::FULL_SIZE, $imageIdentifier->getImageSize());
+        self::assertEquals("FULL_SIZE", $imageIdentifier->getRawImageSize());
     }
 
     /**
@@ -980,6 +1010,54 @@ class AppStoreServerAPIClientTest extends TestCase
         $client->uploadMessage(
             messageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
             uploadMessageRequestBody: new UploadMessageRequestBody(header: "Header text", body: "Body text")
+        );
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testUploadMessageWithBulletPoints(): void
+    {
+        $client = $this->getClientWithBody(
+            body: "",
+            expectedMethod: "PUT",
+            expectedUrl:
+            "https://local-testing-base-url/inApps/v1/messaging/message/a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            expectedJson: [
+                "header" => "Header text",
+                "body" => "Body text",
+                "image" => [
+                    "imageIdentifier" => "b2c3d4e5-f6a7-8901-b2c3-d4e5f6a78901",
+                    "altText" => "Alt text",
+                ],
+                "headerPosition" => "ABOVE_IMAGE",
+                "bulletPoints" => [
+                    [
+                        "text" => "Bullet text",
+                        "imageIdentifier" => "c3d4e5f6-a7b8-9012-c3d4-e5f6a7b89012",
+                        "altText" => "Bullet alt text",
+                    ],
+                ],
+            ],
+        );
+        $client->uploadMessage(
+            messageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            uploadMessageRequestBody: new UploadMessageRequestBody(
+                header: "Header text",
+                body: "Body text",
+                image: new UploadMessageImage(
+                    imageIdentifier: "b2c3d4e5-f6a7-8901-b2c3-d4e5f6a78901",
+                    altText: "Alt text"
+                ),
+                headerPosition: HeaderPosition::ABOVE_IMAGE,
+                bulletPoints: [
+                    new BulletPoint(
+                        text: "Bullet text",
+                        imageIdentifier: "c3d4e5f6-a7b8-9012-c3d4-e5f6a7b89012",
+                        altText: "Bullet alt text"
+                    ),
+                ]
+            )
         );
     }
 
@@ -1045,6 +1123,65 @@ class AppStoreServerAPIClientTest extends TestCase
             expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/default/com.example.product/en-US",
         );
         $client->deleteDefaultMessage(productId: "com.example.product", locale: "en-US");
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testGetDefaultMessage(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/getDefaultMessageResponse.json",
+            expectedMethod: "GET",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/default/com.example.product/en-US",
+        );
+        $response = $client->getDefaultMessage(productId: "com.example.product", locale: "en-US");
+
+        self::assertEquals("a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890", $response->getMessageIdentifier());
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testConfigureRealtimeURL(): void
+    {
+        $client = $this->getClientWithBody(
+            body: "",
+            expectedMethod: "PUT",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/realtime/url",
+            expectedJson: ["realtimeURL" => "https://example.com/realtime"],
+        );
+        $client->configureRealtimeURL(
+            realtimeUrlRequest: new RealtimeUrlRequest(realtimeURL: "https://example.com/realtime")
+        );
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testDeleteRealtimeURL(): void
+    {
+        $client = $this->getClientWithBody(
+            body: "",
+            expectedMethod: "DELETE",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/realtime/url",
+        );
+        $client->deleteRealtimeURL();
+    }
+
+    /**
+     * @throws APIException
+     */
+    public function testGetRealtimeURL(): void
+    {
+        $client = $this->getClientWithBodyFromFile(
+            path: __DIR__ . "/resources/models/getRealtimeUrlResponse.json",
+            expectedMethod: "GET",
+            expectedUrl: "https://local-testing-base-url/inApps/v1/messaging/realtime/url",
+        );
+        $response = $client->getRealtimeURL();
+
+        self::assertEquals("https://example.com/realtime", $response->getRealtimeURL());
     }
 
     /**

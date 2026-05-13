@@ -5,17 +5,32 @@ namespace AppStoreServerLibrary\Models;
 use JsonSerializable;
 
 /**
- * The request body for uploading a message, which includes the message text and an optional image reference.
+ * The request body for uploading a message, which includes the message text and an optional image reference and
+ * bullet points.
  *
  * https://developer.apple.com/documentation/retentionmessaging/uploadmessagerequestbody
  */
 class UploadMessageRequestBody implements JsonSerializable
 {
+    private readonly ?string $rawHeaderPosition;
+
+    /**
+     * @var BulletPoint[]|null
+     */
+    private readonly ?array $bulletPoints;
+
+    /**
+     * @param BulletPoint[]|null $bulletPoints
+     */
     public function __construct(
         private readonly string $header,
         private readonly string $body,
         private readonly ?UploadMessageImage $image = null,
+        HeaderPosition|string|null $headerPosition = null,
+        ?array $bulletPoints = null,
     ) {
+        $this->rawHeaderPosition = $headerPosition instanceof HeaderPosition ? $headerPosition->value : $headerPosition;
+        $this->bulletPoints = $bulletPoints;
     }
 
     /**
@@ -49,20 +64,58 @@ class UploadMessageRequestBody implements JsonSerializable
     }
 
     /**
-     * @return array<string, int|int[]|string|string[]|boolean|boolean[]|null>
+     * The position of header text, which defaults to placing header text above the body.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/headerposition
+     */
+    public function getHeaderPosition(): ?HeaderPosition
+    {
+        return $this->rawHeaderPosition !== null ? HeaderPosition::tryFrom($this->rawHeaderPosition) : null;
+    }
+
+    /**
+     * See getHeaderPosition().
+     */
+    public function getRawHeaderPosition(): ?string
+    {
+        return $this->rawHeaderPosition;
+    }
+
+    /**
+     * An optional array of bullet points.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/bulletpoints
+     *
+     * @return BulletPoint[]|null
+     */
+    public function getBulletPoints(): ?array
+    {
+        return $this->bulletPoints;
+    }
+
+    /**
+     * @return array<string, mixed>
      */
     public function jsonSerialize(): array
     {
-        $array = [];
-        /**
-         * @var string $key
-         * @var int|int[]|string|string[]|boolean|boolean[]|null $value
-         * @phpstan-ignore foreach.nonIterable
-         */
-        foreach ($this as $key => $value) {
-            if ($value !== null) {
-                $array[$key] = $value instanceof JsonSerializable ? $value->jsonSerialize() : $value;
-            }
+        $array = [
+            "header" => $this->header,
+            "body" => $this->body,
+        ];
+
+        if ($this->image !== null) {
+            $array["image"] = $this->image->jsonSerialize();
+        }
+
+        if ($this->rawHeaderPosition !== null) {
+            $array["headerPosition"] = $this->rawHeaderPosition;
+        }
+
+        if ($this->bulletPoints !== null) {
+            $array["bulletPoints"] = array_map(
+                fn (BulletPoint $bulletPoint): array => $bulletPoint->jsonSerialize(),
+                $this->bulletPoints
+            );
         }
 
         return $array;

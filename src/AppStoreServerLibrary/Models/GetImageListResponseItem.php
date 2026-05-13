@@ -11,10 +11,16 @@ use stdClass;
  */
 class GetImageListResponseItem
 {
+    private readonly ?ImageState $imageState;
+    private readonly ?string $rawImageSize;
+
     public function __construct(
         private readonly ?string $imageIdentifier,
-        private readonly ?ImageState $imageState,
+        ?ImageState $imageState,
+        ImageSize|string|null $imageSize = null,
     ) {
+        $this->imageState = $imageState;
+        $this->rawImageSize = $imageSize instanceof ImageSize ? $imageSize->value : $imageSize;
     }
 
     /**
@@ -37,6 +43,24 @@ class GetImageListResponseItem
         return $this->imageState;
     }
 
+    /**
+     * The size of the image.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/imagesize
+     */
+    public function getImageSize(): ?ImageSize
+    {
+        return $this->rawImageSize !== null ? ImageSize::tryFrom($this->rawImageSize) : null;
+    }
+
+    /**
+     * See getImageSize().
+     */
+    public function getRawImageSize(): ?string
+    {
+        return $this->rawImageSize;
+    }
+
     public static function fromObject(stdClass $obj): GetImageListResponseItem
     {
         return new GetImageListResponseItem(
@@ -44,6 +68,8 @@ class GetImageListResponseItem
                 ? $obj->imageIdentifier : null,
             imageState: property_exists($obj, "imageState") && is_string($obj->imageState)
                 ? ImageState::tryFrom($obj->imageState) : null,
+            imageSize: property_exists($obj, "imageSize") && is_string($obj->imageSize)
+                ? $obj->imageSize : null,
         );
     }
 }
