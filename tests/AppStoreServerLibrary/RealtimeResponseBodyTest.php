@@ -3,6 +3,8 @@
 namespace AppStoreServerLibrary\Tests;
 
 use AppStoreServerLibrary\Models\AdvancedCommerceInfo;
+use AppStoreServerLibrary\Models\AlternateProduct;
+use AppStoreServerLibrary\Models\BillingPlanType;
 use AppStoreServerLibrary\Models\Message;
 use AppStoreServerLibrary\Models\RealtimeResponseBody;
 use PHPUnit\Framework\TestCase;
@@ -73,6 +75,72 @@ class RealtimeResponseBodyTest extends TestCase
                 "messageIdentifier" => "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
             ],
             $advancedCommerceInfo->jsonSerialize()
+        );
+    }
+
+    public function testRealtimeResponseBodySerializesAlternateProductWithBillingPlanType(): void
+    {
+        $alternateProduct = new AlternateProduct(
+            messageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            productId: "com.example.subscription.yearly",
+            billingPlanType: BillingPlanType::MONTHLY,
+        );
+        $responseBody = new RealtimeResponseBody(
+            message: null,
+            alternateProduct: $alternateProduct,
+            promotionalOffer: null,
+        );
+
+        self::assertSame($alternateProduct, $responseBody->getAlternateProduct());
+        self::assertSame(BillingPlanType::MONTHLY, $alternateProduct->getBillingPlanType());
+        self::assertSame("MONTHLY", $alternateProduct->getRawBillingPlanType());
+        self::assertEquals(
+            [
+                "alternateProduct" => [
+                    "messageIdentifier" => "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+                    "productId" => "com.example.subscription.yearly",
+                    "billingPlanType" => "MONTHLY",
+                ],
+            ],
+            $responseBody->jsonSerialize()
+        );
+    }
+
+    public function testAlternateProductPreservesUnknownRawBillingPlanType(): void
+    {
+        $alternateProduct = new AlternateProduct(
+            messageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            productId: "com.example.subscription.yearly",
+            billingPlanType: "FUTURE_BILLING_PLAN",
+        );
+
+        self::assertNull($alternateProduct->getBillingPlanType());
+        self::assertSame("FUTURE_BILLING_PLAN", $alternateProduct->getRawBillingPlanType());
+        self::assertEquals(
+            [
+                "messageIdentifier" => "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+                "productId" => "com.example.subscription.yearly",
+                "billingPlanType" => "FUTURE_BILLING_PLAN",
+            ],
+            $alternateProduct->jsonSerialize()
+        );
+    }
+
+    public function testAlternateProductOmitsNullBillingPlanType(): void
+    {
+        $alternateProduct = new AlternateProduct(
+            messageIdentifier: "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+            productId: "com.example.subscription.yearly",
+        );
+
+        self::assertNull($alternateProduct->getBillingPlanType());
+        self::assertNull($alternateProduct->getRawBillingPlanType());
+        self::assertEquals(
+            [
+                "messageIdentifier" => "a1b2c3d4-e5f6-7890-a1b2-c3d4e5f67890",
+                "productId" => "com.example.subscription.yearly",
+            ],
+            $alternateProduct->jsonSerialize()
         );
     }
 }

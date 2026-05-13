@@ -11,10 +11,15 @@ use JsonSerializable;
  */
 class AlternateProduct implements JsonSerializable
 {
+    private readonly ?string $rawBillingPlanType;
+
     public function __construct(
         private readonly ?string $messageIdentifier,
         private readonly ?string $productId,
+        BillingPlanType|string|null $billingPlanType = null,
     ) {
+        $this->rawBillingPlanType = $billingPlanType instanceof BillingPlanType
+            ? $billingPlanType->value : $billingPlanType;
     }
 
     /**
@@ -38,20 +43,40 @@ class AlternateProduct implements JsonSerializable
     }
 
     /**
+     * The billing plan type of the subscription the retention message suggests for your customer to switch to.
+     *
+     * https://developer.apple.com/documentation/retentionmessaging/billingplantype
+     */
+    public function getBillingPlanType(): ?BillingPlanType
+    {
+        return $this->rawBillingPlanType !== null ? BillingPlanType::tryFrom($this->rawBillingPlanType) : null;
+    }
+
+    /**
+     * See getBillingPlanType().
+     */
+    public function getRawBillingPlanType(): ?string
+    {
+        return $this->rawBillingPlanType;
+    }
+
+    /**
      * @return array<string, int|int[]|string|string[]|boolean|boolean[]|null>
      */
     public function jsonSerialize(): array
     {
         $array = [];
-        /**
-         * @var string $key
-         * @var int|int[]|string|string[]|boolean|boolean[]|null $value
-         * @phpstan-ignore foreach.nonIterable
-         */
-        foreach ($this as $key => $value) {
-            if ($value !== null) {
-                $array[$key] = $value instanceof JsonSerializable ? $value->jsonSerialize() : $value;
-            }
+
+        if ($this->messageIdentifier !== null) {
+            $array["messageIdentifier"] = $this->messageIdentifier;
+        }
+
+        if ($this->productId !== null) {
+            $array["productId"] = $this->productId;
+        }
+
+        if ($this->rawBillingPlanType !== null) {
+            $array["billingPlanType"] = $this->rawBillingPlanType;
         }
 
         return $array;
